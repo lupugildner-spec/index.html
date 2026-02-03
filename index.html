@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>慢隅法式小馆 - 幸运大转盘</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎁</text></svg>">
+    
+    <style>
+        :root {
+            --primary-color: #d64040;
+            --secondary-color: #f7e8aa;
+            --accent-color: #FFD700;
+            --bg-pink: #ff9a9e;
+            --text-color: #333;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #fff1eb 0%, #ace0f9 100%);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- 新增：右上角控制栏样式 --- */
+        .control-panel {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        .tool-btn {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(0,0,0,0.1);
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #555;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            outline: none;
+        }
+
+        .tool-btn:active {
+            transform: scale(0.95);
+            background: #fff;
+        }
+        
+        .tool-btn.reset {
+            color: #d64040;
+            border-color: #ffcccc;
+        }
+        /* ------------------------- */
+
+        .container {
+            background-color: rgba(255, 255, 255, 0.95);
+            width: 85%;
+            max-width: 400px;
+            padding: 30px 20px;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        .input-group { margin-bottom: 25px; position: relative; }
+        
+        input[type="tel"] {
+            width: 100%;
+            padding: 15px;
+            box-sizing: border-box;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            font-size: 18px;
+            outline: none;
+            text-align: center;
+            background: #f9f9f9;
+            color: #333;
+            -webkit-appearance: none;
+        }
+        
+        input[type="tel"]:focus {
+            border-color: var(--primary-color);
+            background: #fff;
+        }
+
+        input[type="tel"].error {
+            border-color: #ff0000;
+            background-color: #fff0f0;
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        .action-btn {
+            background: linear-gradient(to right, var(--primary-color), #ff6b6b);
+            color: white;
+            border: none;
+            padding: 16px 0;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(214, 64, 64, 0.3);
+            transition: all 0.2s;
+            user-select: none;
+            display: block;
+            outline: none;
+        }
+
+        .action-btn:active { transform: scale(0.95); filter: brightness(0.9); }
+        .action-btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        .turntable-wrapper {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            margin: 20px auto 40px;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            width: 30px;
+            height: 40px;
+            background-color: var(--primary-color);
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+
+        .turntable {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 6px solid #fff;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+            transition: transform 5s cubic-bezier(0.25, 0.1, 0.25, 1);
+            background: conic-gradient(
+                var(--accent-color) 0deg 30deg,
+                var(--bg-pink) 30deg 150deg,
+                var(--secondary-color) 150deg 210deg,
+                var(--bg-pink) 210deg 330deg,
+                var(--secondary-color) 330deg 360deg
+            );
+        }
+
+        .prize-label {
+            position: absolute;
+            top: 0; left: 50%;
+            width: 20px; height: 50%;
+            transform-origin: 50% 100%;
+            padding-top: 15px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #c43a3a;
+            writing-mode: vertical-rl;
+            pointer-events: none;
+        }
+        
+        .label-polaroid { transform: translateX(-50%) rotate(15deg); color: #8a6d00; font-size: 15px; }
+        .label-thanks1 { transform: translateX(-50%) rotate(90deg); color: #fff; font-size: 16px; }
+        .label-coffee { transform: translateX(-50%) rotate(180deg); }
+        .label-thanks2 { transform: translateX(-50%) rotate(270deg); color: #fff; font-size: 16px; }
+        .label-merch { transform: translateX(-50%) rotate(345deg); }
+
+        .page { display: none; opacity: 0; animation: fadeIn 0.4s forwards; }
+        .page.active { display: block; }
+        @keyframes fadeIn { to { opacity: 1; }}
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .error-text { color: #d64040; font-size: 13px; margin-top: 8px; height: 18px; font-weight: bold; }
+
+        .result-card {
+            background: #fff8f8;
+            border: 2px dashed var(--primary-color);
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        .code-display {
+            background: #333;
+            color: #FFD700;
+            padding: 10px;
+            letter-spacing: 4px;
+            font-family: monospace;
+            font-size: 22px;
+            margin: 10px 0;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="control-panel">
+    <button class="tool-btn reset" onclick="resetAllData()">🗑️ 重置数据</button>
+    <button class="tool-btn" onclick="window.location.reload()">🔄 刷新</button>
+</div>
+
+<div class="container">
+    <div id="page-login" class="page active">
+        <h1>🎡 慢隅幸运大转盘</h1>
+        <p style="color:#666; margin-bottom:30px; font-size:14px;">输入手机号开启您的幸运时刻</p>
+        <div class="input-group">
+            <input type="tel" id="phoneInput" placeholder="请输入11位手机号码" maxlength="11" pattern="\d*">
+            <div id="errorMsg" class="error-text"></div>
+        </div>
+        <button id="loginBtn" class="action-btn">开启幸运之旅</button>
+    </div>
+
+    <div id="page-game" class="page">
+        <h1 style="font-size: 20px;">点击按钮开始旋转</h1>
+        <div class="turntable-wrapper">
+            <div class="pointer"></div>
+            <div class="turntable" id="wheel">
+                <div class="prize-label label-polaroid">★拍立得★</div>
+                <div class="prize-label label-thanks1">感谢参与</div>
+                <div class="prize-label label-coffee">精品咖啡</div>
+                <div class="prize-label label-thanks2">感谢参与</div>
+                <div class="prize-label label-merch">定制周边</div>
+            </div>
+        </div>
+        <button id="drawBtn" class="action-btn">开始抽奖</button>
+        <p style="font-size:12px; color:#999; margin-top: 15px;">*部分奖品极其稀有，祝您好运！</p>
+    </div>
+
+    <div id="page-result" class="page">
+        <h1 id="resultTitle">🎉 开奖结果 🎉</h1>
+        
+        <div id="win-section" style="display: none;">
+            <p style="font-size: 16px; color: #666;">欧气爆发！恭喜您获得</p>
+            <div style="font-size: 28px; color: #d64040; font-weight: 800; margin: 15px 0;">📸 拍立得相机</div>
+            
+            <div class="result-card">
+                <p style="margin:0; font-size:12px; color:#666;">您的专属兑换码</p>
+                <div class="code-display" id="redeemCode"></div>
+                <div style="margin-top: 15px; color: #666; font-size: 14px;">
+                    请凭此码前往门店兑换：<br>
+                    <strong style="color: #333;">📍 慢隅法式小馆</strong>
+                </div>
+            </div>
+        </div>
+
+        <div id="lose-section" style="display:none;">
+            <div style="font-size: 50px; margin: 10px 0;">🥺</div>
+            <div style="font-size: 24px; color: #666; font-weight:bold; margin-bottom:10px;">感谢参与</div>
+            <p style="color:#666; font-size: 14px; line-height: 1.6;">
+                哎呀，与大奖擦肩而过。<br>
+                欢迎您随时来慢隅法式小馆做客！
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 新增：重置数据的功能 ---
+    function resetAllData() {
+        if(confirm('确定要清除所有抽奖记录吗？\n（清除后所有手机号可重新抽奖）')) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const TARGET_PHONE = "18584901160"; // 必中号码
+        let currentPhone = "";
+        let isSpinning = false;
+
+        const loginBtn = document.getElementById('loginBtn');
+        const drawBtn = document.getElementById('drawBtn');
+        const phoneInput = document.getElementById('phoneInput');
+        const errorMsg = document.getElementById('errorMsg');
+        const wheel = document.getElementById('wheel');
+        const pageLogin = document.getElementById('page-login');
+        const pageGame = document.getElementById('page-game');
+        const pageResult = document.getElementById('page-result');
+
+        loginBtn.addEventListener('click', function() {
+            const phone = phoneInput.value.replace(/\s+/g, '');
+            if (!/^1[3-9]\d{9}$/.test(phone)) {
+                showError("请输入有效的11位手机号码");
+                return;
+            }
+            errorMsg.innerText = "";
+            currentPhone = phone;
+
+            try {
+                // 读取缓存：如果已抽过，直接跳结果页
+                const history = localStorage.getItem('lottery_v2_' + phone);
+                if (history) {
+                    const data = JSON.parse(history);
+                    showResultPage(data.isWin, data.code);
+                } else {
+                    switchPage(pageGame);
+                }
+            } catch (e) {
+                switchPage(pageGame);
+            }
+        });
+
+        drawBtn.addEventListener('click', function() {
+            if (isSpinning) return;
+            isSpinning = true;
+            drawBtn.disabled = true;
+            drawBtn.innerText = "好运正在转动...";
+
+            let finalAngle = 0;
+            let isWin = false;
+            const baseSpins = 360 * 8; 
+
+            if (currentPhone === TARGET_PHONE) {
+                isWin = true;
+                const targetOffset = 345 + (Math.random() * 10 - 5); 
+                finalAngle = baseSpins + targetOffset;
+            } else {
+                isWin = false;
+                const targetOffset = 270 + (Math.random() * 40 - 20);
+                finalAngle = baseSpins + targetOffset;
+            }
+
+            wheel.style.transform = `rotate(${finalAngle}deg)`;
+
+            setTimeout(() => {
+                finalizeResult(isWin);
+                isSpinning = false;
+                drawBtn.innerText = "已完成";
+            }, 5500);
+        });
+
+        function showError(msg) {
+            errorMsg.innerText = msg;
+            phoneInput.classList.add('error');
+            setTimeout(() => { phoneInput.classList.remove('error'); }, 500);
+        }
+
+        function switchPage(target) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            target.classList.add('active');
+        }
+
+        function finalizeResult(isWin) {
+            let code = "";
+            if (isWin) {
+                const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+                for (let i = 0; i < 6; i++) {
+                    code += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+            }
+            const resultData = { isWin: isWin, code: code, date: new Date().toISOString() };
+            localStorage.setItem('lottery_v2_' + currentPhone, JSON.stringify(resultData));
+            showResultPage(isWin, code);
+        }
+
+        function showResultPage(isWin, code) {
+            switchPage(pageResult);
+            const winSection = document.getElementById('win-section');
+            const loseSection = document.getElementById('lose-section');
+            const redeemCode = document.getElementById('redeemCode');
+
+            if (isWin) {
+                winSection.style.display = 'block';
+                loseSection.style.display = 'none';
+                redeemCode.innerText = code;
+                createConfetti();
+            } else {
+                winSection.style.display = 'none';
+                loseSection.style.display = 'block';
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#d64040', '#FFD700', '#f7e8aa'];
+            for (let i = 0; i < 60; i++) {
+                const el = document.createElement('div');
+                el.style.position = 'fixed';
+                el.style.width = Math.random() * 8 + 4 + 'px';
+                el.style.height = el.style.width;
+                el.style.background = colors[Math.floor(Math.random() * colors.length)];
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.top = '-20px';
+                el.style.borderRadius = '50%';
+                el.style.zIndex = 1000;
+                document.body.appendChild(el);
+
+                el.animate([
+                    { transform: 'translate(0,0)', opacity: 1 },
+                    { transform: `translate(${Math.random()*100 - 50}px, 100vh) rotate(360deg)`, opacity: 0 }
+                ], {
+                    duration: Math.random() * 2000 + 2000,
+                    easing: 'cubic-bezier(0.25, 1, 0.5, 1)'
+                }).onfinish = () => el.remove();
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
